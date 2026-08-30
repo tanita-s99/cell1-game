@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cell Explorer Lab - สื่อเกมการเรียนรู้วิทยาศาสตร์เชิงโต้ตอบ</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Kanit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Canvas Confetti for Reward Effects -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Kanit', 'sans-serif'],
+                    },
+                    colors: {
+                        teal: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            700: '#0f766e',
+                            800: '#115e59',
+                            900: '#134e4a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Kanit', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f766e 100%);
+            min-height: 100vh;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .glass-card-dark {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .draggable-item {
+            cursor: grab;
+            user-select: none;
+            touch-action: none;
+            transition: all 0.2s ease;
+        }
+
+        .draggable-item:active {
+            cursor: grabbing;
+            transform: scale(1.05);
+        }
+
+        .drop-zone {
+            transition: all 0.2s ease;
+        }
+
+        .drop-zone.drag-over {
+            background-color: rgba(20, 184, 166, 0.15);
+            border-color: #14b8a6;
+        }
+
+        @keyframes pulse-slow {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.85; transform: scale(0.98); }
+        }
+
+        .animate-pulse-slow {
+            animation: pulse-slow 3s infinite ease-in-out;
+        }
+
+        /* Printable certificate formatting */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printable-certificate, #printable-certificate * {
+                visibility: visible;
+            }
+            #printable-certificate {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                margin: 0;
+                padding: 20px;
+                box-shadow: none;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased flex flex-col justify-between min-h-screen">
+
+    <!-- TOP NAVBAR -->
+    <header class="w-full bg-slate-900/80 backdrop-filter blur-md border-b border-slate-700/50 text-white sticky top-0 z-40 px-4 py-3">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="bg-teal-500 text-slate-900 p-2.5 rounded-xl font-bold shadow-lg shadow-teal-500/30 flex items-center justify-center w-10 h-10">
+                    <i class="fa-solid fa-flask text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base md:text-lg text-white leading-tight">Cell Explorer Lab</h1>
+                    <p class="text-[11px] text-teal-400">ห้องปฏิบัติการเรียนรู้เรื่องเซลล์ & กล้องจุลทรรศน์</p>
+                </div>
+            </div>
+
+            <!-- Header Status & Tools -->
+            <div class="flex items-center space-x-2 md:space-x-4">
+                <!-- Score Display -->
+                <div class="bg-slate-800/90 border border-slate-700 px-3 py-1.5 rounded-xl flex items-center space-x-2">
+                    <i class="fa-solid fa-star text-amber-400 text-sm"></i>
+                    <span class="text-xs text-slate-300">คะแนน:</span>
+                    <span id="header-score" class="font-bold text-amber-400 text-sm">100</span>
+                </div>
+
+                <!-- Mute/Sound Toggle -->
+                <button id="sound-toggle-btn" onclick="toggleSound()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 p-2 rounded-xl text-slate-300 transition text-sm w-9 h-9 flex items-center justify-center">
+                    <i id="sound-icon" class="fa-solid fa-volume-high"></i>
+                </button>
+
+                <!-- Teacher Mode Button -->
+                <button onclick="toggleTeacherModal()" class="bg-teal-600/30 hover:bg-teal-600/50 border border-teal-500/40 text-teal-300 px-3 py-1.5 rounded-xl text-xs font-medium transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-chalkboard-user"></i>
+                    <span class="hidden sm:inline">คู่มือครู</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTAINER -->
+    <main class="max-w-6xl mx-auto w-full px-3 py-4 md:py-6 flex-grow">
+
+        <!-- STEPPER / PROGRESS BAR (Hidden on Start & Result screens) -->
+        <div id="mission-stepper" class="hidden mb-6">
+            <div class="glass-card rounded-2xl p-4 shadow-xl border border-white/50">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
+                        <i class="fa-solid fa-compass text-teal-600"></i> แผนที่ความก้าวหน้าภารกิจ
+                    </span>
+                    <span id="current-mission-label" class="text-xs font-bold text-teal-700 bg-teal-100 px-2.5 py-0.5 rounded-full">ภารกิจที่ 1 / 4</span>
+                </div>
+                <div class="grid grid-cols-4 gap-2 text-center text-xs font-medium">
+                    <div id="step-btn-1" class="step-badge py-2 rounded-xl bg-teal-600 text-white shadow-md transition">
+                        <span class="block text-[10px] opacity-80">M-1</span>
+                        <span class="font-bold">สร้างเซลล์</span>
+                    </div>
+                    <div id="step-btn-2" class="step-badge py-2 rounded-xl bg-slate-200 text-slate-500 transition">
+                        <span class="block text-[10px] opacity-80">M-2</span>
+                        <span class="font-bold">หน้าที่ออร์แกเนลล์</span>
+                    </div>
+                    <div id="step-btn-3" class="step-badge py-2 rounded-xl bg-slate-200 text-slate-500 transition">
+                        <span class="block text-[10px] opacity-80">M-3</span>
+                        <span class="font-bold">การจัดระบบ</span>
+                    </div>
+                    <div id="step-btn-4" class="step-badge py-2 rounded-xl bg-slate-200 text-slate-500 transition">
+                        <span class="block text-[10px] opacity-80">M-4</span>
+                        <span class="font-bold">กล้องจุลทรรศน์</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SCREEN 0: WELCOME & REGISTRATION -->
+        <section id="screen-welcome" class="max-w-xl mx-auto">
+            <div class="glass-card rounded-3xl p-6 md:p-8 shadow-2xl text-center border border-white/80">
+                <div class="inline-flex p-4 rounded-3xl bg-teal-500/10 text-teal-600 mb-4 animate-pulse-slow">
+                    <i class="fa-solid fa-microscope text-5xl"></i>
+                </div>
+                
+                <h2 class="text-2xl md:text-3xl font-bold text-slate-900 mb-2">ยินดีต้อนรับสู่ Cell Explorer Lab</h2>
+                <p class="text-slate-600 text-xs md:text-sm mb-6">สื่อการเรียนรู้แบบโต้ตอบสำหรับห้องเรียนกลุ่มสาระการเรียนรู้วิทยาศาสตร์ เรื่อง เซลล์สิ่งมีชีวิตและการใช้กล้องจุลทรรศน์</p>
+
+                <form id="student-form" onsubmit="startAdventure(event)" class="space-y-4 text-left">
+                    <!-- Avatar Selection -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-2">เลือกตัวละครอวตารของคุณ</label>
+                        <div class="flex justify-center space-x-3" id="avatar-selector">
+                            <button type="button" onclick="selectAvatar('🧪')" class="avatar-option text-2xl p-3 rounded-2xl border-2 border-teal-500 bg-teal-50 shadow-sm transition">🧪</button>
+                            <button type="button" onclick="selectAvatar('🔬')" class="avatar-option text-2xl p-3 rounded-2xl border-2 border-transparent bg-slate-100 hover:bg-slate-200 transition">🔬</button>
+                            <button type="button" onclick="selectAvatar('🧬')" class="avatar-option text-2xl p-3 rounded-2xl border-2 border-transparent bg-slate-100 hover:bg-slate-200 transition">🧬</button>
+                            <button type="button" onclick="selectAvatar('🧫')" class="avatar-option text-2xl p-3 rounded-2xl border-2 border-transparent bg-slate-100 hover:bg-slate-200 transition">🧫</button>
+                            <button type="button" onclick="selectAvatar('🌱')" class="avatar-option text-2xl p-3 rounded-2xl border-2 border-transparent bg-slate-100 hover:bg-slate-200 transition">🌱</button>
+                        </div>
+                    </div>
+
+                    <!-- Student Name -->
+                    <div>
+                        <label for="input-name" class="block text-xs font-bold text-slate-700 mb-1">ชื่อ - นามสกุล นักเรียน <span class="text-rose-500">*</span></label>
+                        <input type="text" id="input-name" required placeholder="เช่น ด.ช. วิทยา ใฝ่รู้" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 focus:border-teal-500 text-sm outline-none transition">
+                    </div>
+
+                    <!-- Class & Number -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="input-class" class="block text-xs font-bold text-slate-700 mb-1">ชั้นเรียน <span class="text-rose-500">*</span></label>
+                            <input type="text" id="input-class" required placeholder="เช่น ม.1/1" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 text-sm outline-none bg-white">
+                        </div>
+                        <div>
+                            <label for="input-no" class="block text-xs font-bold text-slate-700 mb-1">เลขที่ <span class="text-rose-500">*</span></label>
+                            <input type="number" id="input-no" required min="1" max="60" placeholder="เช่น 12" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-teal-500 text-sm outline-none">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full mt-4 bg-teal-600 hover:bg-teal-700 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-teal-600/30 transition transform hover:-translate-y-0.5 flex items-center justify-center space-x-2 text-base">
+                        <span>เริ่มเข้าสู่ห้องปฏิบัติการ</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- SCREEN 1: MISSION 1 - CELL BUILDER -->
+        <section id="screen-m1" class="hidden">
+            <div class="glass-card rounded-3xl p-5 md:p-6 shadow-2xl">
+                <!-- Mission Header -->
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center border-b border-slate-200 pb-4 mb-4 gap-2">
+                    <div>
+                        <span class="text-xs font-bold text-teal-600 bg-teal-100 px-2.5 py-1 rounded-full uppercase">Mission 1</span>
+                        <h3 class="text-xl font-bold text-slate-900 mt-1">จัดจำแนกองค์ประกอบโครงสร้างเซลล์พืชและเซลล์สัตว์</h3>
+                        <p class="text-xs text-slate-500">ลากชื่อออร์แกเนลล์ลงในกล่องให้ถูกต้อง (พืชเท่านั้น / พบทั้งสอง / สัตว์เท่านั้น)</p>
+                    </div>
+                    <button onclick="showHint(1)" class="bg-amber-100 hover:bg-amber-200 text-amber-800 px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1 border border-amber-300">
+                        <i class="fa-solid fa-lightbulb text-amber-600"></i>
+                        <span>ขอคำใบ้ (-2 คะแนน)</span>
+                    </button>
+                </div>
+
+                <!-- Mission Canvas / Drag Drop Area -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
+                    <!-- Plant Cell Zone -->
+                    <div id="zone-plant-only" ondragover="allowDrop(event)" ondrop="handleDrop(event, 'plant')" class="drop-zone bg-emerald-50/80 border-2 border-dashed border-emerald-400 rounded-2xl p-3 flex flex-col justify-between min-h-[250px]">
+                        <div>
+                            <div class="flex items-center space-x-2 text-emerald-800 font-bold text-xs md:text-sm mb-2">
+                                <i class="fa-solid fa-leaf text-emerald-600"></i>
+                                <span>พบเฉพาะในเซลล์พืช</span>
+                            </div>
+                            <div class="drop-target min-h-[170px] flex flex-col gap-1.5 align-content-start"></div>
+                        </div>
+                        <span class="text-[10px] text-emerald-600 text-center italic mt-2">ลากมาวางที่นี่</span>
+                    </div>
+
+                    <!-- Both Zone -->
+                    <div id="zone-both" ondragover="allowDrop(event)" ondrop="handleDrop(event, 'both')" class="drop-zone bg-cyan-50/80 border-2 border-dashed border-cyan-400 rounded-2xl p-3 flex flex-col justify-between min-h-[250px]">
+                        <div>
+                            <div class="flex items-center space-x-2 text-cyan-800 font-bold text-xs md:text-sm mb-2">
+                                <i class="fa-solid fa-arrows-split-up-and-left text-cyan-600"></i>
+                                <span>พบทั้งพืชและสัตว์</span>
+                            </div>
+                            <div class="drop-target min-h-[170px] flex flex-col gap-1.5 align-content-start"></div>
+                        </div>
+                        <span class="text-[10px] text-cyan-600 text-center italic mt-2">ลากมาวางที่นี่</span>
+                    </div>
+
+                    <!-- Animal Cell Zone -->
+                    <div id="zone-animal-only" ondragover="allowDrop(event)" ondrop="handleDrop(event, 'animal')" class="drop-zone bg-rose-50/80 border-2 border-dashed border-rose-400 rounded-2xl p-3 flex flex-col justify-between min-h-[250px]">
+                        <div>
+                            <div class="flex items-center space-x-2 text-rose-800 font-bold text-xs md:text-sm mb-2">
+                                <i class="fa-solid fa-paw text-rose-600"></i>
+                                <span>พบเฉพาะในเซลล์สัตว์</span>
+                            </div>
+                            <div class="drop-target min-h-[170px] flex flex-col gap-1.5 align-content-start"></div>
+                        </div>
+                        <span class="text-[10px] text-rose-600 text-center italic mt-2">ลากมาวางที่นี่</span>
+                    </div>
+                </div>
+
+                <!-- Organelle Pool -->
+                <div class="bg-slate-100 p-4 rounded-2xl border border-slate-200 mb-6">
+                    <h4 class="text-xs font-bold text-slate-700 mb-3 flex items-center space-x-1">
+                        <i class="fa-solid fa-boxes-stacked text-teal-600"></i>
+                        <span>คลังออร์แกเนลล์ที่ต้องจัดวาง:</span>
+                    </h4>
+                    <div id="m1-pool" class="flex flex-wrap gap-2 min-h-[60px]">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <div class="flex justify-between items-center">
+                    <button onclick="initMission1()" class="text-xs text-slate-500 hover:text-slate-800 underline">
+                        <i class="fa-solid fa-rotate-right"></i> รีเซ็ตการวาง
+                    </button>
+                    <button onclick="checkMission1()" class="bg-teal-600 hover:bg-teal-700 text-white font-bold px-6 py-2.5 rounded-xl shadow-md transition text-sm flex items-center space-x-2">
+                        <span>ตรวจสอบคำตอบ</span>
+                        <i class="fa-solid fa-check"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- SCREEN 2: MISSION 2 - ORGANELLE JOB MATCHING -->
+        <section id="screen-m2" class="hidden">
+            <div class="glass-card rounded-3xl p-5 md:p-6 shadow-2xl">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center border-b border-slate-200 pb-4 mb-4 gap-2">
+                    <div>
+                        <span class="text-xs font-bold text-teal-600 bg-teal-100 px-2.5 py-1 rounded-full uppercase">Mission 2</span>
+                        <h3 class="text-xl font-bold text-slate-900 mt-1">จับคู่หน้าที่ความรับผิดชอบของออร์แกเนลล์</h3>
+                        <p class="text-xs text-slate-500">เลือกชื่อออร์แกเนลล์ทางซ้าย แล้วเลือกหน้าที่ที่สอดคล้องกันทางขวา</p>
+                    </div>
+                    <button onclick="showHint(2)" class="bg-amber-100 hover:bg-amber-200 text-amber-800 px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1 border border-amber-300">
+                        <i class="fa-solid fa-lightbulb text-amber-600"></i>
+                        <span>ขอคำใบ้ (-2 คะแนน)</span>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    <!-- Column Left: Organelle Names -->
+                    <div class="space-y-2">
+                        <h4 class="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">1. เลือกชื่อออร์แกเนลล์</h4>
+                        <div id="m2-names" class="space-y-2"></div>
+                    </div>
+
+                    <!-- Column Right: Job Descriptions -->
+                    <div class="space-y-2">
+                        <h4 class="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">2. เลือกบทบาทและหน้าที่</h4>
+                        <div id="m2-jobs" class="space-y-2"></div>
+                    </div>
+                </div>
+
+                <div class="flex justify-between items-center pt-2">
+                    <span class="text-xs text-slate-500 font-medium">
+                        จับคู่แล้ว: <span id="m2-matched-count" class="font-bold text-teal-600">0</span> / 5 ข้อ
+                    </span>
+                    <button onclick="checkMission2()" class="bg-teal-600 hover:bg-teal-700 text-white font-bold px-6 py-2.5 rounded-xl shadow-md transition text-sm flex items-center space-x-2">
+                        <span>ส่งคำตอบภารกิจที่ 2</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- SCREEN 3: MISSION 3 - BIOLOGICAL SYSTEM ORGANIZER -->
+        <section id="screen-m3" class="hidden">
+            <div class="glass-card rounded-3xl p-5 md:p-6 shadow-2xl">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center border-b border-slate-200 pb-4 mb-4 gap-2">
+                    <div>
+                        <span class="text-xs font-bold text-teal-600 bg-teal-100 px-2.5 py-1 rounded-full uppercase">Mission 3</span>
+                        <h3 class="text-xl font-bold text-slate-900 mt-1">เรียงลำดับการจัดระบบของสิ่งมีชีวิต</h3>
+                        <p class="text-xs text-slate-500">จัดเรียงโครงสร้างจากระดับเล็กที่สุด ไปยังระดับซับซ้อนใหญ่ที่สุด</p>
+                    </div>
+                    <button onclick="showHint(3)" class="bg-amber-100 hover:bg-amber-200 text-amber-800 px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1 border border-amber-300">
+                        <i class="fa-solid fa-lightbulb text-amber-600"></i>
+                        <span>ขอคำใบ้ (-2 คะแนน)</span>
+                    </button>
+                </div>
+
+                <!-- Sequence Track Display -->
+                <div class="bg-slate-900/90 text-white p-4 rounded-2xl mb-6 shadow-inner border border-slate-700">
+                    <div class="text-xs font-semibold text-teal-400 mb-3 flex items-center justify-between">
+                        <span><i class="fa-solid fa-[#14b8a6] fa-sitemap"></i> ลำดับปัจจุบัน (จากซ้ายไปขวา: เล็กที่สุด ➔ ใหญ่ที่สุด)</span>
+                        <button onclick="resetM3Order()" class="text-slate-400 hover:text-white text-xs underline">ล้างลำดับ</button>
+                    </div>
+                    
+                    <div id="m3-slots" class="flex flex-wrap items-center gap-2 min-h-[52px] bg-slate-800/60 p-2.5 rounded-xl border border-slate-700/50">
+                        <!-- Rendered by JS -->
+                    </div>
+                </div>
+
+                <!-- Available Cards Options -->
+                <div class="mb-6">
+                    <h4 class="text-xs font-bold text-slate-600 uppercase tracking-wider mb-3">คลิกเลือกการ์ดตามลำดับที่ถูกต้อง:</h4>
+                    <div id="m3-options" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                        <!-- Rendered by JS -->
+                    </div>
+                </div>
+
+                <div class="flex justify-end">
+                    <button onclick="checkMission3()" class="bg-teal-600 hover:bg-teal-700 text-white font-bold px-6 py-2.5 rounded-xl shadow-md transition text-sm flex items-center space-x-2">
+                        <span>ตรวจสอบลำดับ</span>
+                        <i class="fa-solid fa-check"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- SCREEN 4: MISSION 4 - MICROSCOPE SIMULATOR & QUIZ -->
+        <section id="screen-m4" class="hidden">
+            <div class="glass-card rounded-3xl p-5 md:p-6 shadow-2xl">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center border-b border-slate-200 pb-4 mb-4 gap-2">
+                    <div>
+                        <span class="text-xs font-bold text-teal-600 bg-teal-100 px-2.5 py-1 rounded-full uppercase">Mission 4</span>
+                        <h3 class="text-xl font-bold text-slate-900 mt-1">ห้องปฏิบัติตระการตา: กล้องจุลทรรศน์เสมือนจริง</h3>
+                        <p class="text-xs text-slate-500">ทดลองปรับกล้องจุลทรรศน์และตอบคำถามการใช้งาน</p>
+                    </div>
+                    <button onclick="showHint(4)" class="bg-amber-100 hover:bg-amber-200 text-amber-800 px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center space-x-1 border border-amber-300">
+                        <i class="fa-solid fa-lightbulb text-amber-600"></i>
+                        <span>ขอคำใบ้ (-2 คะแนน)</span>
+                    </button>
+                </div>
+
+                <!-- Interactive Canvas Microscope Simulator -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6 items-center">
+                    
+                    <!-- Microscope Canvas Lens Viewport -->
+                    <div class="lg:col-span-1 flex flex-col items-center justify-center bg-slate-900 p-4 rounded-2xl border border-slate-700 shadow-inner">
+                        <div class="text-xs text-teal-400 font-bold mb-2 flex items-center space-x-1">
+                            <i class="fa-solid fa-eye"></i>
+                            <span>ภาพที่มองผ่านเลนส์ใกล้ตา (Eyepiece View)</span>
+                        </div>
+
+                        <div class="relative w-[200px] h-[200px] rounded-full overflow-hidden border-4 border-slate-700 shadow-2xl bg-black">
+                            <canvas id="microscope-canvas" class="w-full h-full cursor-crosshair"></canvas>
+                        </div>
+
+                        <div class="mt-3 text-center">
+                            <span class="text-[11px] text-slate-400">กำลังขยายรวม (Total Magnification):</span>
+                            <div id="total-mag-val" class="text-lg font-bold text-teal-400">40x</div>
+                        </div>
+                    </div>
+
+                    <!-- Microscope Control Panel -->
+                    <div class="lg:col-span-2 space-y-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                        <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center space-x-1">
+                            <i class="fa-solid fa-sliders text-teal-600"></i>
+                            <span>แผงควบคุมปรับตั้งค่ากล้องจุลทรรศน์</span>
+                        </h4>
+
+                        <!-- Objective Lens Select -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">1. เลนส์ใกล้วัตถุ (Objective Lens):</label>
+                            <select id="objective-select" onchange="updateMicroscopeCanvas()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white outline-none">
+                                <option value="4">กำลังขยายต่ำสุด (4x) [รวม 40x]</option>
+                                <option value="10" selected>กำลังขยายปานกลาง (10x) [รวม 100x]</option>
+                                <option value="40">กำลังขยายสูง (40x) [รวม 400x]</option>
+                            </select>
+                        </div>
+
+                        <!-- Quiz Questions inside Mission 4 -->
+                        <div class="pt-2 border-t border-slate-200 space-y-3">
+                            <div>
+                                <p class="text-xs font-bold text-slate-800 mb-1">คำถามข้อที่ 1: หากใช้เลนส์ใกล้ตากำลังขยาย 10x ร่วมกับเลนส์ใกล้วัตถุกำลังขยาย 40x ภาพจะมีกำลังขยายรวมกี่เท่า?</p>
+                                <div class="grid grid-cols-3 gap-2 text-xs">
+                                    <label class="p-2 rounded-lg border bg-white hover:bg-teal-50 flex items-center space-x-1.5 cursor-pointer">
+                                        <input type="radio" name="m4-q1" value="50" class="text-teal-600"> <span>50 เท่า</span>
+                                    </label>
+                                    <label class="p-2 rounded-lg border bg-white hover:bg-teal-50 flex items-center space-x-1.5 cursor-pointer">
+                                        <input type="radio" name="m4-q1" value="400" class="text-teal-600"> <span>400 เท่า</span>
+                                    </label>
+                                    <label class="p-2 rounded-lg border bg-white hover:bg-teal-50 flex items-center space-x-1.5 cursor-pointer">
+                                        <input type="radio" name="m4-q1" value="4000" class="text-teal-600"> <span>4,000 เท่า</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div>
+                                <p class="text-xs font-bold text-slate-800 mb-1">คำถามข้อที่ 2: ภาพที่เกิดจากกล้องจุลทรรศน์ใช้แสงเชิงประกอบ (Compound Light Microscope) มีลักษณะอย่างไร?</p>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                                    <label class="p-2 rounded-lg border bg-white hover:bg-teal-50 flex items-center space-x-1.5 cursor-pointer">
+                                        <input type="radio" name="m4-q2" value="upright" class="text-teal-600"> <span>ภาพเสมือนหัวตั้ง ขนาดเสมือนจริง</span>
+                                    </label>
+                                    <label class="p-2 rounded-lg border bg-white hover:bg-teal-50 flex items-center space-x-1.5 cursor-pointer">
+                                        <input type="radio" name="m4-q2" value="inverted" class="text-teal-600"> <span>ภาพเสมือนหัวกลับ และกลับซ้าย-ขวา</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end">
+                    <button onclick="checkMission4()" class="bg-teal-600 hover:bg-teal-700 text-white font-bold px-6 py-2.5 rounded-xl shadow-md transition text-sm flex items-center space-x-2">
+                        <span>สรุปและส่งคำตอบทั้งหมด</span>
+                        <i class="fa-solid fa-trophy"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- SCREEN 5: FINAL RESULT & CERTIFICATE -->
+        <section id="screen-result" class="hidden max-w-3xl mx-auto">
+            <div id="printable-certificate" class="glass-card rounded-3xl p-6 md:p-10 shadow-2xl border-4 border-teal-500/30 text-center relative overflow-hidden bg-white">
+                <!-- Certificate Decorative Border Background -->
+                <div class="absolute inset-0 border-8 border-teal-600/10 rounded-3xl pointer-events-none m-2"></div>
+
+                <div class="mb-4">
+                    <div class="inline-block p-3 bg-teal-100 rounded-full text-teal-700 mb-2">
+                        <i class="fa-solid fa-award text-4xl"></i>
+                    </div>
+                    <h2 class="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">เกียรติบัตรการเข้าร่วมปฏิบัติการ</h2>
+                    <p class="text-xs text-slate-500 uppercase tracking-widest mt-0.5">Certificate of Science Achievement</p>
+                </div>
+
+                <p class="text-xs text-slate-600">ขอรับรองว่า</p>
+                <h3 id="cert-name" class="text-xl md:text-2xl font-bold text-teal-800 my-2 underline decoration-teal-400 underline-offset-4">ด.ช. วิทยา ใฝ่เรียนรู้</h3>
+                <p id="cert-class-no" class="text-xs font-semibold text-slate-600 mb-6">นักเรียนชั้น มัธยมศึกษาปีที่ 1/1 เลขที่ 12</p>
+
+                <p class="text-xs text-slate-600 max-w-md mx-auto mb-6">
+                    ได้ผ่านการเรียนรู้และทำภารกิจจำลองห้องปฏิบัติการชีววิทยา เรื่อง "เซลล์และการใช้งานกล้องจุลทรรศน์" 
+                    สำเร็จเรียบร้อยแล้ว ด้วยผลคะแนนความเชี่ยวชาญดังนี้
+                </p>
+
+                <!-- Score Badge Box -->
+                <div class="bg-gradient-to-r from-teal-500 to-emerald-600 text-white rounded-2xl p-4 max-w-xs mx-auto shadow-lg mb-6">
+                    <div class="text-[11px] uppercase tracking-wider font-semibold opacity-90">คะแนนประเมินรวม (Total Score)</div>
+                    <div id="cert-score" class="text-4xl font-extrabold my-1">100 / 100</div>
+                    <div id="cert-grade" class="text-xs font-medium bg-white/20 inline-block px-3 py-0.5 rounded-full">ระดับ: Master Explorer 🏆</div>
+                    <div id="cert-stars" class="mt-1 text-sm text-amber-300">⭐⭐⭐⭐⭐</div>
+                </div>
+
+                <div class="flex justify-between items-end border-t border-slate-200 pt-4 text-[11px] text-slate-500 px-4">
+                    <div class="text-left">
+                        <div>ออกให้ ณ วันที่: <span id="cert-date" class="font-semibold text-slate-700">-</span></div>
+                        <div>ระบบเรียนรู้: Cell Explorer Lab 1.0</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="font-bold text-slate-700">กลุ่มสาระการเรียนรู้วิทยาศาสตร์</div>
+                        <div>โรงเรียนมาตรฐานการศึกษา</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons for Certificate -->
+            <div class="mt-6 flex flex-wrap justify-center gap-3">
+                <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-5 py-2.5 rounded-xl shadow-md transition text-xs flex items-center space-x-2">
+                    <i class="fa-solid fa-print"></i>
+                    <span>พิมพ์ใบประกาศนียบัตร</span>
+                </button>
+                <button onclick="restartGame()" class="bg-teal-600 hover:bg-teal-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-md transition text-xs flex items-center space-x-2">
+                    <i class="fa-solid fa-rotate"></i>
+                    <span>เริ่มเรียนรู้อีกครั้ง</span>
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="w-full bg-slate-900/90 text-slate-400 text-center text-xs py-3 border-t border-slate-800">
+        <div class="max-w-6xl mx-auto px-4">
+            Cell Explorer Lab &copy; สื่อการจัดการเรียนรู้ชั้นเรียนวิทยาศาสตร์ ม.ต้น | รองรับการทำงานทุกอุปกรณ์
+        </div>
+    </footer>
+
+    <!-- MODAL 1: FEEDBACK / ALERT DIALOG -->
+    <div id="feedback-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-card bg-white max-w-md w-full rounded-3xl p-6 shadow-2xl text-center transform transition-all border border-slate-200">
+            <div id="modal-icon" class="text-4xl mb-2">ℹ️</div>
+            <h3 id="modal-title" class="text-lg font-bold text-slate-900 mb-2">แจ้งเตือน</h3>
+            <p id="modal-body" class="text-xs text-slate-600 mb-6 whitespace-pre-line leading-relaxed">ข้อความระบบ</p>
+            <button onclick="closeModal()" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 rounded-xl text-sm transition shadow-md">
+                ตกลง / ดำเนินการต่อ
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL 2: TEACHER DASHBOARD & ANSWER KEY -->
+    <div id="teacher-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-card bg-white max-w-2xl w-full rounded-3xl p-6 shadow-2xl text-left border border-slate-200 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-200 pb-3 mb-4">
+                <h3 class="text-lg font-bold text-slate-900 flex items-center space-x-2">
+                    <i class="fa-solid fa-chalkboard-user text-teal-600"></i>
+                    <span>คู่มือครูและเฉลยคำตอบ (Teacher Guide & Answer Keys)</span>
+                </h3>
+                <button onclick="toggleTeacherModal()" class="text-slate-400 hover:text-slate-600 text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4 text-xs text-slate-700">
+                <div class="bg-teal-50 p-3 rounded-xl border border-teal-200">
+                    <h4 class="font-bold text-teal-800 mb-1">🎯 วัตถุประสงค์การเรียนรู้:</h4>
+                    <ul class="list-disc pl-4 space-y-1 text-slate-600">
+                        <li>นักเรียนสามารถเปรียบเทียบความแตกต่างระหว่างเซลล์พืชและเซลล์สัตว์ได้</li>
+                        <li>นักเรียนระบุหน้าที่สำคัญของออร์แกเนลล์แต่ละชนิดได้ถูกต้อง</li>
+                        <li>นักเรียนเข้าใจการจัดระบบของสิ่งมีชีวิตจากระดับเซลล์ถึงสิ่งมีชีวิต</li>
+                        <li>นักเรียนอธิบายคำนวณกำลังขยายและลักษณะภาพจากกล้องจุลทรรศน์ใช้แสงได้</li>
+                    </ul>
+                </div>
+
+                <div class="space-y-2">
+                    <h4 class="font-bold text-slate-800 text-sm">🔑 เฉลยคำตอบแต่ละภารกิจ:</h4>
+                    <div class="p-3 bg-slate-50 rounded-xl border">
+                        <strong class="text-teal-700">Mission 1 (การจำแนก):</strong><br>
+                        - พบเฉพาะในเซลล์พืช: ผนังเซลล์, คลอโรพลาสต์, แวคิวโอล์ขนาดใหญ่<br>
+                        - พบทั้งในพืชและสัตว์: เยื่อหุ้มเซลล์, นิวเคลียส, ไมโทคอนเดรีย, ไซโทพลาซึม<br>
+                        - พบเฉพาะในเซลล์สัตว์: เซนทริโอล
+                    </div>
+                    <div class="p-3 bg-slate-50 rounded-xl border">
+                        <strong class="text-teal-700">Mission 2 (จับคู่):</strong><br>
+                        - นิวเคลียส: ศูนย์กลางควบคุมกิจกรรม & เก็บ DNA<br>
+                        - ไมโทคอนเดรีย: สร้างพลังงานสูง (ATP)<br>
+                        - คลอโรพลาสต์: สังเคราะห์ด้วยแสง<br>
+                        - เยื่อหุ้มเซลล์: เยื่อเลือกผ่าน<br>
+                        - ไรโบโซม: สร้างโปรตีน
+                    </div>
+                    <div class="p-3 bg-slate-50 rounded-xl border">
+                        <strong class="text-teal-700">Mission 3 (ลำดับการจัดระบบ):</strong><br>
+                        เซลล์ (Cell) ➔ เนื้อเยื่อ (Tissue) ➔ อวัยวะ (Organ) ➔ ระบบอวัยวะ (Organ System) ➔ สิ่งมีชีวิต (Organism)
+                    </div>
+                    <div class="p-3 bg-slate-50 rounded-xl border">
+                        <strong class="text-teal-700">Mission 4 (กล้องจุลทรรศน์):</strong><br>
+                        - ข้อ 1: 400 เท่า (10 × 40)<br>
+                        - ข้อ 2: ภาพเสมือนหัวกลับ และกลับซ้าย-ขวา
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 text-right">
+                <button onclick="toggleTeacherModal()" class="bg-slate-800 text-white font-bold px-5 py-2 rounded-xl text-xs">
+                    ปิดหน้าต่าง
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+		// --- GAME GLOBAL STATE ---
+		const state = {
+			playerName: '',
+			playerClass: '',
+			playerNo: '',
+			avatar: '🧪',
+			score: 100,
+			currentMission: 1,
+			soundEnabled: true,
+			hintsUsed: { 1: false, 2: false, 3: false, 4: false },
+			m2Matched: {},
+			m2SelectedName: null,
+			m3Order: [],
+			onModalClose: null
+		};
+
+		// --- WEB AUDIO API SYNTHESIZER FOR SOUND FX ---
+		const AudioContext = window.AudioContext || window.webkitAudioContext;
+		let audioCtx = null;
+
+		function playSound(type) {
+			if (!state.soundEnabled) return;
+			try {
+				if (!audioCtx) audioCtx = new AudioContext();
+				if (audioCtx.state === 'suspended') audioCtx.resume();
+
+				const osc = audioCtx.createOscillator();
+				const gain = audioCtx.createGain();
+				osc.connect(gain);
+				gain.connect(audioCtx.destination);
+
+				const now = audioCtx.currentTime;
+
+				if (type === 'click') {
+					osc.type = 'sine';
+					osc.frequency.setValueAtTime(400, now);
+					osc.frequency.exponentialRampToValueAtTime(800, now + 0.05);
+					gain.gain.setValueAtTime(0.15, now);
+					gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+					osc.start(now);
+					osc.stop(now + 0.05);
+				} else if (type === 'correct') {
+					osc.type = 'triangle';
+					osc.frequency.setValueAtTime(523.25, now); // C5
+					osc.frequency.setValueAtTime(659.25, now + 0.1); // E5
+					osc.frequency.setValueAtTime(783.99, now + 0.2); // G5
+					gain.gain.setValueAtTime(0.2, now);
+					gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+					osc.start(now);
+					osc.stop(now + 0.35);
+				} else if (type === 'wrong') {
+					osc.type = 'sawtooth';
+					osc.frequency.setValueAtTime(220, now);
+					osc.frequency.setValueAtTime(180, now + 0.15);
+					gain.gain.setValueAtTime(0.25, now);
+					gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+					osc.start(now);
+					osc.stop(now + 0.3);
+				}
+			} catch (e) {
+				console.log('Audio error:', e);
+			}
+		}
+
+		function toggleSound() {
+			state.soundEnabled = !state.soundEnabled;
+			const icon = document.getElementById('sound-icon');
+			if (state.soundEnabled) {
+				icon.className = 'fa-solid fa-volume-high';
+				playSound('click');
+			} else {
+				icon.className = 'fa-solid fa-volume-xmark text-rose-400';
+			}
+		}
+
+		function toggleTeacherModal() {
+			playSound('click');
+			const modal = document.getElementById('teacher-modal');
+			modal.classList.toggle('hidden');
+		}
+
+		// --- AVATAR SELECTION ---
+		function selectAvatar(emoji) {
+			playSound('click');
+			state.avatar = emoji;
+			document.querySelectorAll('.avatar-option').forEach(btn => {
+				if (btn.innerText === emoji) {
+					btn.className = 'avatar-option text-2xl p-3 rounded-2xl border-2 border-teal-500 bg-teal-50 shadow-sm transition';
+				} else {
+					btn.className = 'avatar-option text-2xl p-3 rounded-2xl border-2 border-transparent bg-slate-100 hover:bg-slate-200 transition';
+				}
+			});
+		}
+
+		// --- SCORE UPDATE SYSTEM ---
+		function updateScore(delta) {
+			state.score = Math.max(0, state.score + delta);
+			document.getElementById('header-score').innerText = state.score;
+		}
+
+		// --- NAVIGATION & GAME START ---
+		function startAdventure(e) {
+			e.preventDefault();
+			playSound('click');
+
+			state.playerName = document.getElementById('input-name').value.trim();
+			state.playerClass = document.getElementById('input-class').value;
+			state.playerNo = document.getElementById('input-no').value;
+
+			document.getElementById('screen-welcome').classList.add('hidden');
+			document.getElementById('mission-stepper').classList.remove('hidden');
+
+			loadMission(1);
+		}
+
+		function restartGame() {
+			playSound('click');
+			state.score = 100;
+			state.hintsUsed = { 1: false, 2: false, 3: false, 4: false };
+			document.getElementById('header-score').innerText = '100';
+
+			document.getElementById('screen-result').classList.add('hidden');
+			document.getElementById('screen-welcome').classList.remove('hidden');
+		}
+
+		function loadMission(num) {
+			state.currentMission = num;
+			document.getElementById('current-mission-label').innerText = `ภารกิจที่ ${num} / 4`;
+
+			// Update Stepper UI
+			for (let i = 1; i <= 4; i++) {
+				const badge = document.getElementById(`step-btn-${i}`);
+				if (i === num) {
+					badge.className = 'step-badge py-2 rounded-xl bg-teal-600 text-white shadow-md transition font-bold';
+				} else if (i < num) {
+					badge.className = 'step-badge py-2 rounded-xl bg-emerald-100 text-emerald-800 transition border border-emerald-300';
+				} else {
+					badge.className = 'step-badge py-2 rounded-xl bg-slate-200 text-slate-500 transition opacity-60';
+				}
+			}
+
+			// Hide all screens
+			[1, 2, 3, 4].forEach(idx => {
+				const el = document.getElementById(`screen-m${idx}`);
+				if (idx === num) {
+					el.classList.remove('hidden');
+				} else {
+					el.classList.add('hidden');
+				}
+			});
+
+			if (num === 1) initMission1();
+			if (num === 2) initMission2();
+			if (num === 3) initMission3();
+			if (num === 4) initMission4();
+		}
+
+		// --- MISSION 1: CELL BUILDER ---
+		const m1Data = [
+			{ id: 'wall', name: 'ผนังเซลล์ (Cell Wall)', type: 'plant' },
+			{ id: 'chloro', name: 'คลอโรพลาสต์ (Chloroplast)', type: 'plant' },
+			{ id: 'vacuole_l', name: 'แวคิวโอล์ขนาดใหญ่ (Large Vacuole)', type: 'plant' },
+			{ id: 'centriole', name: 'เซนทริโอล (Centriole)', type: 'animal' },
+			{ id: 'membrane', name: 'เยื่อหุ้มเซลล์ (Cell Membrane)', type: 'both' },
+			{ id: 'nucleus', name: 'นิวเคลียส (Nucleus)', type: 'both' },
+			{ id: 'mito', name: 'ไมโทคอนเดรีย (Mitochondria)', type: 'both' },
+			{ id: 'cytoplasm', name: 'ไซโทพลาซึม (Cytoplasm)', type: 'both' }
+		];
+
+		function initMission1() {
+			const pool = document.getElementById('m1-pool');
+			const plantTarget = document.querySelector('#zone-plant-only .drop-target');
+			const bothTarget = document.querySelector('#zone-both .drop-target');
+			const animalTarget = document.querySelector('#zone-animal-only .drop-target');
+			
+			pool.innerHTML = '';
+			plantTarget.innerHTML = '';
+			bothTarget.innerHTML = '';
+			animalTarget.innerHTML = '';
+
+			const shuffled = [...m1Data].sort(() => Math.random() - 0.5);
+			shuffled.forEach(item => {
+				const el = document.createElement('div');
+				el.className = 'draggable-item bg-white px-3 py-1.5 rounded-lg border border-slate-300 shadow-sm text-xs md:text-sm font-medium text-slate-700 hover:border-teal-400';
+				el.draggable = true;
+				el.id = `item-${item.id}`;
+				el.innerText = item.name;
+				el.dataset.type = item.type;
+				el.dataset.itemId = item.id;
+				el.ondragstart = (e) => {
+					e.dataTransfer.setData('text/plain', item.id);
+					playSound('click');
+				};
+				pool.appendChild(el);
+			});
+		}
+
+		function allowDrop(e) {
+			e.preventDefault();
+		}
+
+		function handleDrop(e, targetZone) {
+			e.preventDefault();
+			const itemId = e.dataTransfer.getData('text/plain');
+			const itemEl = document.getElementById(`item-${itemId}`);
+			if (!itemEl) return;
+
+			const dropZone = e.currentTarget.querySelector('.drop-target');
+			dropZone.appendChild(itemEl);
+			playSound('click');
+		}
+
+		function checkMission1() {
+			const plantItems = Array.from(document.querySelectorAll('#zone-plant-only .draggable-item'));
+			const bothItems = Array.from(document.querySelectorAll('#zone-both .draggable-item'));
+			const animalItems = Array.from(document.querySelectorAll('#zone-animal-only .draggable-item'));
+			const poolItems = Array.from(document.querySelectorAll('#m1-pool .draggable-item'));
+
+			if (poolItems.length > 0) {
+				showModal('ยังจัดจำแนกไม่ครบ!', 'โปรดลากออร์แกเนลล์ทั้งหมดไปวางในช่องประเภทต่าง ๆ ให้ครบถ้วนก่อนส่งคำตอบครับ', '⚠️');
+				return;
+			}
+
+			let isCorrect = true;
+			let errors = [];
+
+			plantItems.forEach(el => {
+				if (el.dataset.type !== 'plant') {
+					isCorrect = false;
+					errors.push(`"${el.innerText}" วางผิดช่อง (ไม่ใช่สิ่งที่พบเฉพาะในเซลล์พืช)`);
+				}
+			});
+
+			bothItems.forEach(el => {
+				if (el.dataset.type !== 'both') {
+					isCorrect = false;
+					errors.push(`"${el.innerText}" วางผิดช่อง (ไม่ใช่องค์ประกอบที่พบร่วมกันทั้งพืชและสัตว์)`);
+				}
+			});
+
+			animalItems.forEach(el => {
+				if (el.dataset.type !== 'animal') {
+					isCorrect = false;
+					errors.push(`"${el.innerText}" วางผิดช่อง (ไม่ใช่สิ่งที่พบเฉพาะในเซลล์สัตว์)`);
+				}
+			});
+
+			if (isCorrect) {
+				playSound('correct');
+				showModal('ผ่านภารกิจ Mission 1!', '🎉 ยอดเยี่ยมมาก! คุณจำแนกออร์แกเนลล์ที่พบเฉพาะในพืช พบเฉพาะในสัตว์ และพบทั้งสองเซลล์ได้อย่างถูกต้องสมบูรณ์!', '✅', () => {
+					loadMission(2);
+				});
+			} else {
+				playSound('wrong');
+				updateScore(-5);
+				showModal('ยังไม่ถูกต้องทั้งหมด', '💡 ข้อสังเกต:\n' + errors.join('\n') + '\n\n(-5 คะแนน ลองทบทวนแล้วลากจัดวางใหม่อีกครั้งนะครับ)', '❌');
+			}
+		}
+
+		// --- MISSION 2: ORGANELLE JOB MATCHING ---
+		const m2Data = [
+			{ id: 'nucleus', name: 'นิวเคลียส (Nucleus)', job: 'ศูนย์กลางควบคุมกิจกรรมและเก็บสารพันธุกรรม (DNA)' },
+			{ id: 'mito', name: 'ไมโทคอนเดรีย (Mitochondria)', job: 'โรงงานไฟฟ้าของเซลล์ สังเคราะห์สารพลังงานสูง (ATP)' },
+			{ id: 'chloro', name: 'คลอโรพลาสต์ (Chloroplast)', job: 'แหล่งสังเคราะห์ด้วยแสง สร้างน้ำตาลให้แก่พืช' },
+			{ id: 'membrane', name: 'เยื่อหุ้มเซลล์ (Cell Membrane)', job: 'เยื่อเลือกผ่าน ควบคุมการเข้า-ออกของสาร' },
+			{ id: 'ribosome', name: 'ไรโบโซม (Ribosome)', job: 'อนุภาคขนาดเล็ก ทำหน้าที่สร้างโปรตีน' }
+		];
+
+		function initMission2() {
+			state.m2Matched = {};
+			state.m2SelectedName = null;
+			document.getElementById('m2-matched-count').innerText = '0';
+
+			const namesContainer = document.getElementById('m2-names');
+			const jobsContainer = document.getElementById('m2-jobs');
+
+			namesContainer.innerHTML = '';
+			jobsContainer.innerHTML = '';
+
+			const shuffledNames = [...m2Data].sort(() => Math.random() - 0.5);
+			const shuffledJobs = [...m2Data].sort(() => Math.random() - 0.5);
+
+			shuffledNames.forEach(item => {
+				const btn = document.createElement('button');
+				btn.className = 'w-full text-left p-3 rounded-xl border border-slate-300 bg-slate-50 hover:bg-teal-50 hover:border-teal-400 font-semibold text-xs md:text-sm text-slate-800 transition flex justify-between items-center';
+				btn.id = `m2-name-${item.id}`;
+				btn.innerHTML = `<span>${item.name}</span> <i class="fa-regular fa-circle text-slate-400"></i>`;
+				btn.onclick = () => selectM2Name(item.id);
+				namesContainer.appendChild(btn);
+			});
+
+			shuffledJobs.forEach(item => {
+				const btn = document.createElement('button');
+				btn.className = 'w-full text-left p-3 rounded-xl border border-slate-300 bg-slate-50 hover:bg-teal-50 hover:border-teal-400 text-xs md:text-sm text-slate-700 transition';
+				btn.id = `m2-job-${item.id}`;
+				btn.innerText = item.job;
+				btn.onclick = () => selectM2Job(item.id);
+				jobsContainer.appendChild(btn);
+			});
+		}
+
+		function selectM2Name(id) {
+			playSound('click');
+			state.m2SelectedName = id;
+
+			m2Data.forEach(item => {
+				const el = document.getElementById(`m2-name-${item.id}`);
+				if (!el) return;
+				if (item.id === id) {
+					el.className = 'w-full text-left p-3 rounded-xl border-2 border-teal-500 bg-teal-50 font-semibold text-xs md:text-sm text-teal-900 shadow-sm flex justify-between items-center';
+				} else if (!state.m2Matched[item.id]) {
+					el.className = 'w-full text-left p-3 rounded-xl border border-slate-300 bg-slate-50 hover:bg-teal-50 font-semibold text-xs md:text-sm text-slate-800 flex justify-between items-center';
+				}
+			});
+		}
+
+		function selectM2Job(jobId) {
+			if (!state.m2SelectedName) {
+				showModal('คำแนะนำ', 'โปรดคลิกเลือก "ชื่อออร์แกเนลล์" ทางด้านซ้ายก่อน แล้วค่อยเลือกหน้าที่ทางด้านขวาครับ', 'ℹ️');
+				return;
+			}
+
+			playSound('click');
+			const nameId = state.m2SelectedName;
+			state.m2Matched[nameId] = jobId;
+
+			const nameEl = document.getElementById(`m2-name-${nameId}`);
+			const jobEl = document.getElementById(`m2-job-${jobId}`);
+
+			nameEl.className = 'w-full text-left p-3 rounded-xl border border-emerald-500 bg-emerald-50 font-semibold text-xs md:text-sm text-emerald-800 flex justify-between items-center opacity-75';
+			nameEl.innerHTML = `<span>${m2Data.find(d => d.id === nameId).name}</span> <i class="fa-solid fa-circle-check text-emerald-600"></i>`;
+
+			jobEl.className = 'w-full text-left p-3 rounded-xl border border-emerald-500 bg-emerald-50 text-xs md:text-sm text-emerald-900 font-medium opacity-75';
+
+			state.m2SelectedName = null;
+			const count = Object.keys(state.m2Matched).length;
+			document.getElementById('m2-matched-count').innerText = count;
+		}
+
+		function checkMission2() {
+			const count = Object.keys(state.m2Matched).length;
+			if (count < 5) {
+				showModal('ยังจับคู่ไม่ครบ!', 'โปรดจับคู่ชื่อและหน้าที่ของออร์แกเนลล์ให้ครบทั้ง 5 ข้อก่อนส่งครับ', '⚠️');
+				return;
+			}
+
+			let correctCount = 0;
+			m2Data.forEach(item => {
+				if (state.m2Matched[item.id] === item.id) {
+					correctCount++;
+				}
+			});
+
+			if (correctCount === 5) {
+				playSound('correct');
+				showModal('ผ่านภารกิจ Mission 2!', '🎉 ยอดเยี่ยมมาก! คุณเข้าใจหน้าที่ความรับผิดชอบของออร์แกเนลล์แต่ละชนิดได้อย่างสมบูรณ์แบบ!', '✅', () => {
+					loadMission(3);
+				});
+			} else {
+				playSound('wrong');
+				updateScore(-5);
+				showModal('ตอบถูก ' + correctCount + '/5 ข้อ', '💡 มีบางข้อที่จับคู่หน้าที่ยังไม่ถูกต้อง ลองทบทวนบทบาทของ นิวเคลียส, ไมโทคอนเดรีย หรือ ไรโบโซม อีกครั้งนะครับ\n\n(-5 คะแนน ปรับแก้แล้วลองส่งอีกครั้ง)', '❌', () => {
+					initMission2();
+				});
+			}
+		}
+
+		// --- MISSION 3: SYSTEM ORGANIZER ---
+		const m3CorrectOrder = [
+			{ step: 1, name: 'เซลล์ (Cell)', desc: 'หน่วยพื้นฐานเล็กที่สุดของสิ่งมีชีวิต' },
+			{ step: 2, name: 'เนื้อเยื่อ (Tissue)', desc: 'กลุ่มของเซลล์ที่มีรูปร่างและทำหน้าที่ร่วมกัน' },
+			{ step: 3, name: 'อวัยวะ (Organ)', desc: 'กลุ่มเนื้อเยื่อหลายประเภททำงานร่วมกัน (เช่น หัวใจ, ปอด)' },
+			{ step: 4, name: 'ระบบอวัยวะ (Organ System)', desc: 'หลายอวัยวะทำงานประสานกัน (เช่น ระบบหมุนเวียนเลือด)' },
+			{ step: 5, name: 'สิ่งมีชีวิต (Organism)', desc: 'ร่างกายของสิ่งมีชีวิตที่ทำงานครบถ้วนสมบูรณ์' }
+		];
+
+		function initMission3() {
+			state.m3Order = [];
+			renderM3Slots();
+
+			const optionsContainer = document.getElementById('m3-options');
+			optionsContainer.innerHTML = '';
+
+			const shuffled = [...m3CorrectOrder].sort(() => Math.random() - 0.5);
+			shuffled.forEach(item => {
+				const card = document.createElement('div');
+				card.id = `m3-card-${item.step}`;
+				card.className = 'bg-white p-3 rounded-xl border border-slate-300 shadow-sm hover:border-teal-400 cursor-pointer text-center transition flex flex-col justify-between';
+				card.onclick = () => selectM3Card(item);
+				card.innerHTML = `
+					<div class="font-bold text-teal-800 text-xs md:text-sm mb-1">${item.name}</div>
+					<div class="text-[10px] md:text-xs text-slate-500 line-clamp-2">${item.desc}</div>
+				`;
+				optionsContainer.appendChild(card);
+			});
+		}
+
+		function selectM3Card(item) {
+			if (state.m3Order.find(x => x.step === item.step)) return;
+			if (state.m3Order.length >= 5) return;
+
+			playSound('click');
+			state.m3Order.push(item);
+			document.getElementById(`m3-card-${item.step}`).classList.add('opacity-40', 'pointer-events-none');
+			renderM3Slots();
+		}
+
+		function resetM3Order() {
+			playSound('click');
+			state.m3Order = [];
+			m3CorrectOrder.forEach(item => {
+				const card = document.getElementById(`m3-card-${item.step}`);
+				if (card) card.classList.remove('opacity-40', 'pointer-events-none');
+			});
+			renderM3Slots();
+		}
+
+		function renderM3Slots() {
+			const slots = document.getElementById('m3-slots');
+			if (state.m3Order.length === 0) {
+				slots.innerHTML = '<span class="text-xs text-slate-400 italic">กดคลิกการ์ดด้านล่างเพื่อเรียงลำดับ...</span>';
+				return;
+			}
+
+			slots.innerHTML = '';
+			state.m3Order.forEach((item, index) => {
+				const tag = document.createElement('div');
+				tag.className = 'bg-teal-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center space-x-2 shadow-sm animate-fade-in';
+				tag.innerHTML = `
+					<span class="bg-teal-800 px-1.5 py-0.5 rounded text-[10px]">${index + 1}</span>
+					<span>${item.name}</span>
+				`;
+				slots.appendChild(tag);
+
+				if (index < state.m3Order.length - 1) {
+					const arrow = document.createElement('i');
+					arrow.className = 'fa-solid fa-chevron-right text-slate-400 text-xs';
+					slots.appendChild(arrow);
+				}
+			});
+		}
+
+		function checkMission3() {
+			if (state.m3Order.length < 5) {
+				showModal('ยังเรียงไม่ครบ!', 'โปรดคลิกเลือกการจัดระบบให้ครบทั้ง 5 ระดับจากเล็กไปใหญ่ครับ', '⚠️');
+				return;
+			}
+
+			let isCorrect = true;
+			for (let i = 0; i < 5; i++) {
+				if (state.m3Order[i].step !== i + 1) {
+					isCorrect = false;
+					break;
+				}
+			}
+
+			if (isCorrect) {
+				playSound('correct');
+				showModal('ผ่านภารกิจ Mission 3!', '🎉 ถูกต้องเยี่ยมมาก! ลำดับที่ถูกต้องคือ: เซลล์ ➔ เนื้อเยื่อ ➔ อวัยวะ ➔ ระบบอวัยวะ ➔ สิ่งมีชีวิต', '✅', () => {
+					loadMission(4);
+				});
+			} else {
+				playSound('wrong');
+				updateScore(-5);
+				showModal('ลำดับยังไม่ถูกต้อง', '💡 คำอธิบาย:\nลองทบทวนการจัดระบบสิ่งมีชีวิตจากระดับโครงสร้างเล็กที่สุด (หน่วยพื้นฐาน) ค่อย ๆ รวมตัวกันใหญ่ขึ้นเรื่อย ๆ ครับ\n\n(-5 คะแนน ลองเรียงใหม่อีกครั้ง)', '❌', () => {
+					resetM3Order();
+				});
+			}
+		}
+
+		// --- MISSION 4: MICROSCOPE SPECIALIST & CANVAS SIMULATION ---
+		function initMission4() {
+			updateMicroscopeCanvas();
+		}
+
+		function updateMicroscopeCanvas() {
+			const select = document.getElementById('objective-select');
+			const objVal = parseInt(select.value);
+			const totalMag = 10 * objVal;
+
+			document.getElementById('total-mag-val').innerText = `${totalMag}x`;
+
+			const canvas = document.getElementById('microscope-canvas');
+			const ctx = canvas.getContext('2d');
+			const dpr = window.devicePixelRatio || 1;
+
+			canvas.width = 200 * dpr;
+			canvas.height = 200 * dpr;
+			ctx.scale(dpr, dpr);
+
+			ctx.clearRect(0, 0, 200, 200);
+
+			// Draw Background
+			ctx.fillStyle = '#0f172a';
+			ctx.fillRect(0, 0, 200, 200);
+
+			// Grid lines (field of view)
+			ctx.strokeStyle = 'rgba(20, 184, 166, 0.2)';
+			ctx.lineWidth = 1;
+			ctx.beginPath();
+			ctx.arc(100, 100, 95, 0, Math.PI * 2);
+			ctx.stroke();
+
+			// Render inverted letter 'e' based on magnification
+			ctx.save();
+			ctx.translate(100, 100);
+			ctx.rotate(Math.PI); // Inverted 180 deg (Real microscope simulation)
+
+			let fontSize = 24;
+			if (objVal === 10) fontSize = 55;
+			if (objVal === 40) fontSize = 140;
+
+			ctx.font = `bold ${fontSize}px Kanit, sans-serif`;
+			ctx.fillStyle = '#2dd4bf';
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			ctx.fillText('e', 0, 0);
+
+			ctx.restore();
+		}
+
+		function checkMission4() {
+			const q1 = document.querySelector('input[name="m4-q1"]:checked');
+			const q2 = document.querySelector('input[name="m4-q2"]:checked');
+
+			if (!q1 || !q2) {
+				showModal('คำถามยังไม่ครบ', 'โปรดตอบคำถามเกี่ยวกับการใช้งานกล้องจุลทรรศน์ให้ครบทั้ง 2 ข้อครับ', '⚠️');
+				return;
+			}
+
+			let isCorrect = true;
+			let feedback = [];
+
+			if (q1.value === '400') {
+				feedback.push('ข้อ 1 ถูกต้อง: กำลังขยายรวม = เลนส์ใกล้ตา (10x) × เลนส์ใกล้วัตถุ (40x) = 400 เท่า');
+			} else {
+				isCorrect = false;
+				feedback.push('ข้อ 1 ผิด: สูตรคือ กำลังขยายเลนส์ใกล้ตา × เลนส์ใกล้วัตถุ (10 × 40 = 400)');
+			}
+
+			if (q2.value === 'inverted') {
+				feedback.push('ข้อ 2 ถูกต้อง: กล้องจุลทรรศน์ใช้แสงเชิงประกอบให้ "ภาพเสมือนหัวกลับและกลับซ้าย-ขวา" กับวัตถุจริง');
+			} else {
+				isCorrect = false;
+				feedback.push('ข้อ 2 ผิด: ภาพที่เห็นผ่านกล้องจุลทรรศน์เชิงประกอบจะเป็นภาพเสมือนหัวกลับ กลับซ้าย-ขวาเสมอ');
+			}
+
+			if (isCorrect) {
+				playSound('correct');
+				showModal('เสร็จสิ้นปฏิบัติการทั้งหมด!', '🎉 ยินดีด้วย! คุณผ่านภารกิจทั้ง 4 ด่านของ Cell Explorer Lab เรียบร้อยแล้ว!', '🏆', () => {
+					showFinalCertificate();
+				});
+			} else {
+				playSound('wrong');
+				updateScore(-5);
+				showModal('สรุปผลการตอบ Mission 4', feedback.join('\n\n') + '\n\n(-5 คะแนน ลองปรับคำตอบข้อที่ผิดนะครับ)', '❌');
+			}
+		}
+
+		// --- HINT SYSTEM ---
+		function showHint(missionNum) {
+			if (state.hintsUsed[missionNum]) {
+				displayHintModal(missionNum);
+				return;
+			}
+
+			playSound('click');
+			state.hintsUsed[missionNum] = true;
+			updateScore(-2);
+
+			displayHintModal(missionNum);
+		}
+
+		function displayHintModal(num) {
+			const hints = {
+				1: '🔎 Hint Mission 1:\n- ออร์แกเนลล์ที่พบ "เฉพาะในเซลล์พืช" ได้แก่ ผนังเซลล์, คลอโรพลาสต์ และแวคิวโอล์ขนาดใหญ่\n- ออร์แกเนลล์พบ "เฉพาะในเซลล์สัตว์" ได้แก่ เซนทริโอล\n- ส่วน เยื่อหุ้มเซลล์, นิวเคลียส, ไมโทคอนเดรีย และไซโทพลาซึม มีทั้งสองเซลล์!',
+				2: '🔎 Hint Mission 2:\n- นิวเคลียส = ศูนย์กลางเก็บ DNA\n- ไมโทคอนเดรีย = สร้างพลังงาน ATP\n- คลอโรพลาสต์ = สังเคราะห์แสง\n- ไรโบโซม = สังเคราะห์โปรตีน',
+				3: '🔎 Hint Mission 3:\nเริ่มจากหน่วยเล็กที่สุด:\n1. เซลล์ (Cell) ➔ 2. เนื้อเยื่อ (Tissue) ➔ 3. อวัยวะ (Organ) ➔ 4. ระบบอวัยวะ (Organ System) ➔ 5. สิ่งมีชีวิต (Organism)',
+				4: '🔎 Hint Mission 4:\n- กำลังขยายรวม = (เลนส์ใกล้ตา) × (เลนส์ใกล้วัตถุ)\n- ภาพจากกล้องจุลทรรศน์ใช้แสงเชิงประกอบจะเป็นภาพเสมือน "หัวกลับ และกลับซ้ายเป็นขวา"'
+			};
+
+			showModal(`คำใบ้ด่านที่ ${num}`, hints[num], '💡');
+		}
+
+		// --- CERTIFICATE & RESULT GENERATOR ---
+		function showFinalCertificate() {
+			try {
+				confetti({
+					particleCount: 120,
+					spread: 70,
+					origin: { y: 0.6 }
+				});
+			} catch(e) {}
+
+			document.getElementById('mission-stepper').classList.add('hidden');
+			document.getElementById('screen-m4').classList.add('hidden');
+			document.getElementById('screen-result').classList.remove('hidden');
+
+			document.getElementById('cert-name').innerText = state.playerName || 'นักเรียนผู้สนใจวิทยาศาสตร์';
+			document.getElementById('cert-class-no').innerText = `นักเรียนชั้น ${state.playerClass || 'ม.1'} เลขที่ ${state.playerNo || '-'}`;
+			document.getElementById('cert-score').innerText = `${state.score} / 100`;
+
+			let grade = 'Keep Practicing';
+			let stars = '⭐';
+
+			if (state.score >= 90) {
+				grade = 'Master Explorer 🏆';
+				stars = '⭐⭐⭐⭐⭐';
+			} else if (state.score >= 80) {
+				grade = 'Excellent Explorer ⭐';
+				stars = '⭐⭐⭐⭐';
+			} else if (state.score >= 70) {
+				grade = 'Good Explorer 👍';
+				stars = '⭐⭐⭐';
+			} else if (state.score >= 60) {
+				grade = 'Developing Explorer 📘';
+				stars = '⭐⭐';
+			}
+
+			document.getElementById('cert-grade').innerText = `ระดับ: ${grade}`;
+			document.getElementById('cert-stars').innerText = stars;
+
+			const today = new Date();
+			const dateStr = today.toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+			document.getElementById('cert-date').innerText = dateStr;
+		}
+
+		// --- UI MODAL DIALOG ---
+		function showModal(title, text, icon = 'ℹ️', onClose = null) {
+			document.getElementById('modal-title').innerText = title;
+			document.getElementById('modal-body').innerText = text;
+			document.getElementById('modal-icon').innerText = icon;
+			document.getElementById('feedback-modal').classList.remove('hidden');
+			state.onModalClose = onClose;
+		}
+
+		function closeModal() {
+			playSound('click');
+			document.getElementById('feedback-modal').classList.add('hidden');
+			if (state.onModalClose) {
+				const callback = state.onModalClose;
+				state.onModalClose = null;
+				callback();
+			}
+		}
+	</script>
+</body>
+</html>
